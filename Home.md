@@ -1,6 +1,47 @@
 Welcome to the postgres-clair wiki!
 
 ```yaml
+name: "Clair Scan"
+description: "Image Vulnerability Scan"
+
+inputs:
+  image:
+    description: 'Container image to scan'
+    required: true
+  local:
+    description: 'It tells if the container image is deployed localy or remote. Values: yes | no'
+    required: false
+    default: 'yes'
+  report_format:
+    description: 'Report format. Values: xml | json | text'
+    required: false
+    default: 'json'
+  report_path:
+    description: 'Path to save the report'
+    required: true
+  clair_timeout:
+    description: 'Establish the timeout in seconds while waiting for Clair to be ready, useful for slower runners'
+    required: false
+    default: 120
+  updater:
+    description: 'Set Updater E.G. debian'
+    required: true
+    
+runs:
+  using: "composite"
+  steps:
+    - run: |
+        sed -i 's/SET_UPDATER/${{ inputs.updater }}/g' $GITHUB_ACTION_PATH/config.yaml
+        chmod +x $GITHUB_ACTION_PATH/run.sh && $GITHUB_ACTION_PATH/run.sh ${{inputs.clair_timeout}}
+        if [[ "${{ inputs.local }}" != "yes" ]]; then \
+          docker pull ${{ inputs.image }}
+        fi
+        docker tag ${{ inputs.image }} localhost:5000/${{ inputs.image }} && docker push localhost:5000/${{ inputs.image }}
+        docker exec clair clairctl -D report -o ${{ inputs.report_format }} localhost:5000/${{ inputs.image }} > ${{ inputs.report_path }}
+      shell: bash
+```
+
+```yaml
 version: '3'
 
 services:
